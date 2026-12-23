@@ -15,7 +15,9 @@
     "test:phase6": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/alias-register.mjs tests/phase6.test.mjs",
     "test:phase7": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/alias-register.mjs tests/phase7.test.mjs",
     "test:phase8": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/alias-register.mjs tests/phase8.test.mjs",
-    "test": "npm run test:validation && npm run test:verification && npm run test:phase6 && npm run test:phase7 && npm run test:phase8 && npm run test:db"
+    "test:phase9": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/alias-register.mjs tests/phase9.test.mjs",
+    "test:phase10": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/alias-register.mjs tests/phase10.test.mjs",
+    "test": "npm run test:validation && npm run test:verification && npm run test:phase6 && npm run test:phase7 && npm run test:phase8 && npm run test:phase9 && npm run test:phase10 && npm run test:db"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -25,6 +27,7 @@
     "next": "16.5.3",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "recharts": "^3.11.3",
     "unpdf": "^2.2.1",
     "zod": "^4.6.7"
   },

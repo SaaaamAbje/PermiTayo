@@ -16,6 +16,7 @@ import {
   DepartmentHeadApprovalsView,
   DepartmentReviewQueueView,
 } from "@/components/routing/DepartmentViews";
+import { AnalyticsDashboardView } from "@/components/analytics/AnalyticsDashboardView";
 import { PageSkeleton } from "@/components/layout/ShellLoader";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
@@ -94,11 +95,20 @@ async function SectionBody({
     return <BploRoutingQueueView searchParams={searchParams} basePath="/dashboard/bplo/routing" />;
   }
   if (role === "bplo" && section === "verification") return <VerificationQueueView searchParams={searchParams} />;
+  if (role === "bplo" && section === "reports") {
+    return <AnalyticsDashboardView basePath="/dashboard/bplo/reports" searchParams={searchParams} />;
+  }
   if (role === "department" && section === "reviews") {
     return <DepartmentReviewQueueView searchParams={searchParams} />;
   }
+  if (role === "department" && section === "reports") {
+    return <AnalyticsDashboardView basePath="/dashboard/department/reports" searchParams={searchParams} />;
+  }
   if (role === "department-head" && section === "approvals") {
     return <DepartmentHeadApprovalsView />;
+  }
+  if (role === "department-head" && (section === "performance" || section === "reports")) {
+    return <AnalyticsDashboardView basePath={`/dashboard/department-head/${section}`} searchParams={searchParams} />;
   }
   if ((role === "bplo" || role === "admin") && section === "requirements") {
     return <RequirementsManagerView roleId={role} searchParams={searchParams} />;
@@ -108,6 +118,9 @@ async function SectionBody({
     if (section === "users") return <AdminUsersView searchParams={searchParams} />;
     if (section === "departments") return <AdminDepartmentsView />;
     if (section === "audit") return <AdminAuditView searchParams={searchParams} />;
+    if (section === "analytics") {
+      return <AnalyticsDashboardView basePath="/dashboard/admin/analytics" searchParams={searchParams} />;
+    }
   }
 
   const item = findItem(role, section)!;

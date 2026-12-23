@@ -1031,6 +1031,15 @@ export type Database = {
         };
         Returns: undefined;
       };
+      get_analytics_overview_counts: {
+        Args: Record<string, never>;
+        Returns: {
+          total_applications: number;
+          draft_applications: number;
+          total_businesses: number;
+          total_applicants: number;
+        }[];
+      };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };

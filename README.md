@@ -15,7 +15,8 @@ system for the Municipality of Rosario, Batangas. **Development prototype**, not
 | 6 | Municipal Knowledge Base, RAG pipeline (pgvector), Grounded Applicant AI Assistant, Controlled Agentic Tools (8 tools), AI Administration & Monitoring | Implemented; chunker, tool registry, Gemini clients, and database/RLS rules tested with fake AI providers. Needs `GEMINI_API_KEY`. Upgrade with `supabase/phase6-upgrade.sql` |
 | 7 | Departmental routing rules, BPLO routing & final human review, department personnel & head dashboards, departmental review workflow | Implemented; routing evaluator, validation schemas, and database/RLS rules tested. Upgrade with `supabase/phase7-upgrade.sql` |
 | 8 | Applicant status tracking timeline & stage progress, centralized event notifications, notification center, preferences, Supabase Realtime updates | Implemented; progress stages, URL/schema validation, and database/trigger/RLS rules tested. Upgrade with `supabase/phase8-upgrade.sql` |
-| 9+ | Analytics, reports, production deployment | Not started |
+| 9 | Administrative & role-scoped analytics dashboards, Recharts visualizations, departmental & processing performance (calendar days), 6 reports with CSV/PDF/Print export | Implemented; analytics calculator, CSV/PDF exports, and database/RLS rules tested. Upgrade with `supabase/phase9-upgrade.sql` |
+| 10 | Security validation, rate limiting, HTTP security headers, comprehensive documentation, and production readiness | Complete. See `docs/SECURITY.md`, `docs/TESTING.md`, `docs/DEPLOYMENT.md`, `docs/ADMIN_GUIDE.md`, and `docs/USER_GUIDE.md` |
 
 Testing: database and Storage rules (105 tests), input validation (31) and the Phase 5 verification pipeline (20, with
 fake OCR/AI providers) are automated and pass. The upload, review and automated-check screens pass type checking, lint

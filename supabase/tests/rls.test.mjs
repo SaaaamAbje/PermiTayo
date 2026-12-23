@@ -1795,6 +1795,32 @@ await test("P8-3. notification preferences suppress non-critical notifications w
 });
 
 // ---------------------------------------------------------------------------
+// Phase 9: Administrative Dashboards & Reports RPC
+// ---------------------------------------------------------------------------
+await test("P9-1. get_analytics_overview_counts returns accurate aggregates for admin/BPLO and blocks applicants/dept staff", async () => {
+  await as(p7Appl, async () => {
+    await rejects(() => db.query(`select * from public.get_analytics_overview_counts()`), /Only administrators and BPLO/);
+  });
+  await as(p7MeoStaff, async () => {
+    await rejects(() => db.query(`select * from public.get_analytics_overview_counts()`), /Only administrators and BPLO/);
+  });
+  await as(p7MeoHead, async () => {
+    await rejects(() => db.query(`select * from public.get_analytics_overview_counts()`), /Only administrators and BPLO/);
+  });
+
+  await as(p7Admin, async () => {
+    const [row] = await q(`select * from public.get_analytics_overview_counts()`);
+    assert(Number(row.total_applications) >= 1);
+    assert(Number(row.total_businesses) >= 1);
+    assert(Number(row.total_applicants) >= 1);
+  });
+  await as(p7Bplo, async () => {
+    const [row] = await q(`select * from public.get_analytics_overview_counts()`);
+    assert(Number(row.total_applications) >= 1);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Report
 // ---------------------------------------------------------------------------
 let failed = 0;

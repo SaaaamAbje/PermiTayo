@@ -2,7 +2,8 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, Info, MessageSquarePlus, Send, Sparkles, Trash2 } from "lucide-react";
+import { BookOpen, MessageSquarePlus, Send, Sparkles, Trash2 } from "lucide-react";
+import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -116,27 +117,15 @@ export function ApplicantAssistantClient({
 
   return (
     <div className="space-y-4">
-      <div
-        role="note"
-        className="flex gap-3 rounded-lg border border-brand-200 bg-brand-50 p-4 text-sm text-brand-950"
-      >
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
-        <div>
-          <p className="font-semibold">AI-assisted guidance · Municipality of Rosario, Batangas</p>
-          <p className="mt-0.5 text-brand-900">
-            Responses are grounded in published municipal knowledge sources and your own PermiTayo records.
-            This assistant cannot approve, reject, or issue permits—authorized BPLO and municipal personnel make all official decisions.
-          </p>
-        </div>
-      </div>
+      <Alert tone="info" title="AI-assisted guidance · Municipality of Rosario, Batangas">
+        Responses are grounded in published municipal knowledge sources and your own PermiTayo records.
+        This assistant cannot approve, reject, or issue permits—authorized BPLO and municipal personnel make all official decisions.
+      </Alert>
 
       {!aiConfigured ? (
-        <div
-          role="alert"
-          className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
-        >
-          The AI assistant is not configured on this server yet (`GEMINI_API_KEY` is missing). Contact your administrator.
-        </div>
+        <Alert tone="warning" title="AI assistant unavailable">
+          The AI assistant is not configured on this server yet (<code>GEMINI_API_KEY</code> is missing). Contact your administrator.
+        </Alert>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-4">

@@ -16,7 +16,12 @@ export async function AdminOverview() {
       <PageHeader
         title="System administration"
         description="Manage accounts, departments and system configuration."
-        actions={<Button href="/dashboard/admin/users">Manage users</Button>}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button href="/dashboard/admin/analytics" variant="secondary">Analytics &amp; Reports</Button>
+            <Button href="/dashboard/admin/users">Manage users</Button>
+          </div>
+        }
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Total accounts" value={String(stats.totalAccounts)} icon={Users} />

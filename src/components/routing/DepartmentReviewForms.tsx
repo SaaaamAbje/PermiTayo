@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Play, RotateCcw, Send } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   reassignReviewerAction,
   returnDepartmentReviewAction,
@@ -205,22 +206,32 @@ export function HeadReviewerActions({
         ))}
       </select>
 
-      <Button
-        size="sm"
-        variant="ghost"
+      <ConfirmDialog
+        triggerLabel="Return"
+        triggerVariant="ghost"
+        triggerSize="sm"
         disabled={pending}
-        onClick={() => {
-          const reason = window.prompt("Reason for returning this review to the assigned reviewer:");
+        title="Return departmental review"
+        description="Return this review to the assigned reviewer so findings can be updated."
+        confirmLabel="Return review"
+        confirmVariant="primary"
+        requireReason
+        reasonLabel="Reason for returning"
+        reasonPlaceholder="Specify what needs to be clarified or updated..."
+        onConfirm={async (reason) => {
           if (!reason) return;
-          startTransition(async () => {
-            await returnDepartmentReviewAction(assignmentId, reason, applicationId);
-            router.refresh();
+          await new Promise<void>((resolve) => {
+            startTransition(async () => {
+              await returnDepartmentReviewAction(assignmentId, reason, applicationId);
+              router.refresh();
+              resolve();
+            });
           });
         }}
       >
         <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
         Return
-      </Button>
+      </ConfirmDialog>
     </div>
   );
 }

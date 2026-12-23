@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/dal";
+import { checkRateLimit } from "@/lib/security/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { runAssistantTurn, type CitationItem } from "./agent";
 
@@ -22,6 +23,14 @@ export async function sendAssistantMessageAction(input: {
   const user = await getCurrentUser();
   if (!user || user.status !== "active") {
     return { ok: false, error: "Please sign in with an active account to use the AI assistant." };
+  }
+
+  const rate = checkRateLimit(`ai-assistant:${user.id}`, { maxRequests: 15, windowMs: 60_000 });
+  if (!rate.allowed) {
+    return {
+      ok: false,
+      error: `Too many requests. Please wait ${rate.retryAfterSeconds} seconds before sending another message.`,
+    };
   }
 
   const parsed = sendMessageSchema.safeParse(input);

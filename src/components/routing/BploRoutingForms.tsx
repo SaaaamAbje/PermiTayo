@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, GitBranch, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Alert } from "@/components/ui/Alert";
 import {
   assignDepartmentManualAction,
   bploSetApplicationStatusAction,
@@ -266,21 +268,28 @@ export function RemoveAssignmentButton({
   const [pending, startTransition] = useTransition();
 
   return (
-    <Button
-      size="sm"
-      variant="ghost"
+    <ConfirmDialog
+      triggerLabel="Remove"
+      triggerVariant="ghost"
+      triggerSize="sm"
       disabled={pending}
-      onClick={() => {
-        if (!window.confirm(`Remove ${departmentName} from this application's routing?`)) return;
-        startTransition(async () => {
-          await removeAssignmentAction(assignmentId, applicationId, `Removed ${departmentName}`);
-          router.refresh();
+      title="Remove department assignment?"
+      description={`Remove ${departmentName} from this application's departmental routing?`}
+      confirmLabel="Remove assignment"
+      confirmVariant="danger"
+      onConfirm={async () => {
+        await new Promise<void>((resolve) => {
+          startTransition(async () => {
+            await removeAssignmentAction(assignmentId, applicationId, `Removed ${departmentName}`);
+            router.refresh();
+            resolve();
+          });
         });
       }}
     >
       <Trash2 className="h-4 w-4 text-red-600" aria-hidden="true" />
       Remove
-    </Button>
+    </ConfirmDialog>
   );
 }
 
@@ -302,12 +311,9 @@ export function BploFinalDecisionForm({
 
   const isFinalized = ["approved", "rejected", "cancelled"].includes(currentStatus);
 
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  function recordDecision() {
     setError(null);
     setMessage(null);
-    if (!window.confirm(`Confirm setting application status to "${status.replace(/_/g, " ")}"?`)) return;
-
     startTransition(async () => {
       const res = await bploSetApplicationStatusAction({
         applicationId,
@@ -331,28 +337,28 @@ export function BploFinalDecisionForm({
       />
       <CardBody>
         {isFinalized ? (
-          <p className="text-sm font-medium text-slate-700">
+          <Alert tone="info">
             This application already has a final status ({currentStatus.replace(/_/g, " ")}).
-          </p>
+          </Alert>
         ) : (
-          <form onSubmit={onSubmit} className="space-y-4">
+          <div className="space-y-4">
             {hasIncompleteRequired ? (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              <Alert tone="warning" title="Mandatory departmental reviews incomplete">
                 One or more mandatory departmental reviews are still incomplete. Final approval and For Final BPLO Review
                 are blocked until all mandatory departments complete their review.
-              </div>
+              </Alert>
             ) : null}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="bplo-decision" className="block text-sm font-medium text-slate-700">
-                  Decision / Status transition *
+                  Decision / Status transition <span className="text-red-600">*</span>
                 </label>
                 <select
                   id="bplo-decision"
                   value={status}
                   onChange={(e) => setStatus(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  className="mt-1 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 shadow-card focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
                 >
                   <option value="for_final_bplo_review" disabled={hasIncompleteRequired}>
                     Mark For Final BPLO Review
@@ -377,20 +383,30 @@ export function BploFinalDecisionForm({
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
                 placeholder="Record the basis for this BPLO assessment..."
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-card focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
               />
             </div>
 
-            {error ? <p className="text-sm font-medium text-red-700">{error}</p> : null}
-            {message ? <p className="text-sm font-medium text-emerald-700">{message}</p> : null}
+            {error ? <Alert tone="error">{error}</Alert> : null}
+            {message ? <Alert tone="success">{message}</Alert> : null}
 
             <div className="flex justify-end">
-              <Button type="submit" disabled={pending}>
+              <ConfirmDialog
+                triggerLabel={pending ? "Recording..." : "Record BPLO decision"}
+                triggerVariant="primary"
+                triggerSize="md"
+                disabled={pending}
+                title="Confirm official BPLO decision"
+                description={`Are you sure you want to set this application's status to "${status.replace(/_/g, " ")}"? This action is recorded in the official status history and audit log.`}
+                confirmLabel="Confirm decision"
+                confirmVariant={status === "rejected" ? "danger" : "primary"}
+                onConfirm={recordDecision}
+              >
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 {pending ? "Recording..." : "Record BPLO decision"}
-              </Button>
+              </ConfirmDialog>
             </div>
-          </form>
+          </div>
         )}
       </CardBody>
     </Card>
