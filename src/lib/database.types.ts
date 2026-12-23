@@ -450,6 +450,183 @@ export type Database = {
           },
         ];
       };
+      knowledge_sources: {
+        Row: {
+          id: string;
+          title: string;
+          description: string | null;
+          source_type: string;
+          category: string;
+          source_filename: string | null;
+          storage_path: string | null;
+          content_reference: string | null;
+          raw_content: string | null;
+          version: number;
+          status: string;
+          processing_error: string | null;
+          chunk_count: number;
+          embedding_model: string | null;
+          created_by: string | null;
+          approved_by: string | null;
+          created_at: string;
+          updated_at: string;
+          published_at: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_sources_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "knowledge_sources_approved_by_fkey";
+            columns: ["approved_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      knowledge_source_versions: {
+        Row: {
+          id: string;
+          knowledge_source_id: string;
+          version: number;
+          title: string;
+          description: string | null;
+          source_type: string;
+          category: string;
+          source_filename: string | null;
+          content_reference: string | null;
+          status: string;
+          chunk_count: number;
+          changed_by: string | null;
+          change_summary: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      knowledge_chunks: {
+        Row: {
+          id: string;
+          knowledge_source_id: string;
+          chunk_index: number;
+          content: string;
+          embedding: string | null;
+          page_number: number | null;
+          section_heading: string | null;
+          metadata: Record<string, unknown>;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_chunks_knowledge_source_id_fkey";
+            columns: ["knowledge_source_id"];
+            isOneToOne: false;
+            referencedRelation: "knowledge_sources";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      ai_conversations: {
+        Row: {
+          id: string;
+          user_id: string;
+          conversation_title: string;
+          conversation_status: "active" | "archived";
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          conversation_title?: string;
+          conversation_status?: "active" | "archived";
+        };
+        Update: {
+          conversation_title?: string;
+          conversation_status?: "active" | "archived";
+        };
+        Relationships: [];
+      };
+      ai_messages: {
+        Row: {
+          id: string;
+          conversation_id: string;
+          role: "user" | "assistant" | "system";
+          content: string;
+          message_metadata: Record<string, unknown>;
+          created_at: string;
+        };
+        Insert: {
+          conversation_id: string;
+          role: "user" | "assistant" | "system";
+          content: string;
+          message_metadata?: Record<string, unknown>;
+        };
+        Update: never;
+        Relationships: [];
+      };
+      ai_agent_runs: {
+        Row: {
+          id: string;
+          user_id: string;
+          conversation_id: string | null;
+          run_status: "running" | "completed" | "failed" | "timed_out";
+          provider: string;
+          model: string;
+          tool_calls_count: number;
+          execution_metadata: Record<string, unknown>;
+          started_at: string;
+          completed_at: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "ai_agent_runs_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      ai_agent_actions: {
+        Row: {
+          id: string;
+          agent_run_id: string;
+          tool_name: string;
+          input_metadata: Record<string, unknown>;
+          output_metadata: Record<string, unknown>;
+          execution_status: "succeeded" | "failed" | "denied";
+          error_message: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      ai_retrieval_logs: {
+        Row: {
+          id: string;
+          conversation_id: string | null;
+          message_id: string | null;
+          retrieved_chunk_ids: string[];
+          retrieval_metadata: Record<string, unknown>;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -477,6 +654,92 @@ export type Database = {
       applicant_document_checks: {
         Args: { p_application: string };
         Returns: { application_document_id: string; processing_status: VerificationProcessingStatus }[];
+      };
+      create_knowledge_source: {
+        Args: {
+          p_title: string;
+          p_description: string;
+          p_source_type: string;
+          p_category: string;
+          p_source_filename?: string | null;
+          p_storage_path?: string | null;
+          p_content_reference?: string | null;
+          p_raw_content?: string | null;
+        };
+        Returns: string;
+      };
+      update_knowledge_source: {
+        Args: {
+          p_source_id: string;
+          p_title: string;
+          p_description: string;
+          p_category: string;
+          p_content_reference?: string | null;
+          p_raw_content?: string | null;
+          p_source_filename?: string | null;
+          p_storage_path?: string | null;
+          p_bump_version?: boolean;
+          p_change_summary?: string | null;
+        };
+        Returns: undefined;
+      };
+      start_knowledge_source_processing: { Args: { p_source_id: string }; Returns: undefined };
+      save_knowledge_source_chunks: {
+        Args: { p_source_id: string; p_chunks: unknown; p_embedding_model: string; p_extracted_text?: string | null };
+        Returns: number;
+      };
+      fail_knowledge_source_processing: { Args: { p_source_id: string; p_error: string }; Returns: undefined };
+      publish_knowledge_source: { Args: { p_source_id: string }; Returns: undefined };
+      archive_knowledge_source: { Args: { p_source_id: string }; Returns: undefined };
+      match_knowledge_chunks: {
+        Args: {
+          p_query_embedding: string;
+          p_match_threshold?: number;
+          p_match_count?: number;
+          p_category?: string | null;
+        };
+        Returns: {
+          chunk_id: string;
+          knowledge_source_id: string;
+          source_title: string;
+          source_category: string;
+          source_type: string;
+          source_version: number;
+          content_reference: string | null;
+          chunk_index: number;
+          content: string;
+          page_number: number | null;
+          section_heading: string | null;
+          similarity: number;
+        }[];
+      };
+      start_ai_agent_run: {
+        Args: { p_conversation_id: string | null; p_provider: string; p_model: string; p_metadata?: unknown };
+        Returns: string;
+      };
+      log_ai_agent_action: {
+        Args: {
+          p_run_id: string;
+          p_tool_name: string;
+          p_input: unknown;
+          p_output: unknown;
+          p_status: string;
+          p_error?: string | null;
+        };
+        Returns: string;
+      };
+      complete_ai_agent_run: {
+        Args: { p_run_id: string; p_status: string; p_metadata?: unknown };
+        Returns: undefined;
+      };
+      log_ai_retrieval: {
+        Args: {
+          p_conversation_id: string | null;
+          p_message_id: string | null;
+          p_chunk_ids: string[];
+          p_metadata?: unknown;
+        };
+        Returns: string;
       };
     };
     Enums: { [_ in never]: never };

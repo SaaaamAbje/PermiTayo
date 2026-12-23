@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  BookOpen,
   Building2,
   Calendar,
   ClipboardCheck,
@@ -50,4 +51,5 @@ export const iconMap: Record<IconName, LucideIcon> = {
   sparkles: Sparkles,
   "scroll-text": ScrollText,
   settings: Settings,
+  "book-open": BookOpen,
 };

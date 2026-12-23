@@ -33,7 +33,8 @@ export type IconName =
   | "list-checks"
   | "sparkles"
   | "scroll-text"
-  | "settings";
+  | "settings"
+  | "book-open";
 
 export interface NavItem {
   label: string;
@@ -74,6 +75,7 @@ export const ROLES: Record<RoleId, RoleConfig> = {
       { label: "New Application", slug: "new-application", icon: "file-plus", description: "Start a new business permit application.", planned: [] },
       { label: "Documents", slug: "documents", icon: "folder-open", description: "Upload your requirements and follow their review status.", planned: [] },
       { label: "Status Tracker", slug: "tracking", icon: "map-pin", description: "Follow your application through each office.", planned: [] },
+      { label: "AI Assistant", slug: "assistant", icon: "sparkles", description: "Ask grounded questions about permits, requirements and your applications.", planned: [] },
       { label: "Ask Permitayo", slug: "inquiries", icon: "message-square", description: "Ask questions about requirements, fees and next steps.", planned: [] },
       profileItem,
     ],
@@ -136,7 +138,9 @@ export const ROLES: Record<RoleId, RoleConfig> = {
       { label: "Business Profiles", slug: "businesses", icon: "folder-open", description: "Search business profiles registered by applicants.", planned: [] },
       { label: "Departments", slug: "departments", icon: "building", description: "Offices that participate in permit processing.", planned: [] },
       { label: "Permit Requirements", slug: "requirements", icon: "list-checks", description: "Configure the documents each permit type requires.", planned: [] },
-      { label: "AI Settings", slug: "ai-settings", icon: "sparkles", description: "Controls for AI assistance. No AI is connected yet.", planned: ["Enable or disable each AI assist", "Confidence thresholds for flagging", "Human review requirements"] },
+      { label: "Knowledge Base", slug: "knowledge-base", icon: "book-open", description: "Manage official municipal documents and articles for AI assistance.", planned: [] },
+      { label: "AI Monitoring", slug: "ai", icon: "sparkles", description: "Monitor AI assistant runs, tool executions and RAG retrieval logs.", planned: [] },
+      { label: "AI Settings", slug: "ai-settings", icon: "sparkles", description: "Controls for AI assistance.", planned: ["Enable or disable each AI assist", "Confidence thresholds for flagging", "Human review requirements"] },
       { label: "Audit Log", slug: "audit", icon: "scroll-text", description: "A record of significant system activity.", planned: [] },
       { label: "System Settings", slug: "settings", icon: "settings", description: "General configuration.", planned: ["Municipality details and branding", "Notification templates", "Retention policy"] },
       profileItem,
@@ -148,7 +152,14 @@ export const ROLES: Record<RoleId, RoleConfig> = {
  * Section slugs that have their own route folder under /dashboard/[role]/ and
  * are therefore not served by the generic [section] page.
  */
-export const DEDICATED_SECTIONS = new Set(["businesses", "applications", "new-application"]);
+export const DEDICATED_SECTIONS = new Set([
+  "businesses",
+  "applications",
+  "new-application",
+  "assistant",
+  "knowledge-base",
+  "ai",
+]);
 
 export const ROLE_ORDER: RoleId[] = ["applicant", "bplo", "department", "department-head", "admin"];
 

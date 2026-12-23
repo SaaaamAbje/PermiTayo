@@ -68,10 +68,34 @@ await db.exec(`
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
   alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+
+  -- PGlite shim for pgvector (<=> cosine distance operator on double precision[])
+  create function public.pglite_cosine_distance(a double precision[], b double precision[])
+  returns double precision language sql immutable as $$
+    select 1.0 - coalesce((
+      select sum(x * y) / nullif(sqrt(sum(x * x)) * sqrt(sum(y * y)), 0)
+      from unnest(a, b) as t(x, y)
+    ), 0.0)
+  $$;
+  create operator <=> (
+    leftarg = double precision[],
+    rightarg = double precision[],
+    procedure = public.pglite_cosine_distance
+  );
 `);
 
 for (const file of readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort()) {
-  await db.exec(readFileSync(path.join(migrationsDir, file), "utf8"));
+  let sql = readFileSync(path.join(migrationsDir, file), "utf8");
+  if (file.startsWith("20261120")) {
+    sql = sql
+      .replace(/create extension if not exists vector;/g, "")
+      .replace(/create index knowledge_chunks_embedding_hnsw_idx[\s\S]*?;/g, "")
+      .replace(/vector\(768\)/g, "double precision[]")
+      .replace(/match_knowledge_chunks\(vector,/g, "match_knowledge_chunks(double precision[],")
+      .replace(/kc\.embedding <=> p_query_embedding/g, "kc.embedding operator(public.<=>) p_query_embedding")
+      .replace(/v_vec_text::double precision\[\]/g, "replace(replace(v_vec_text, '[', '{'), ']', '}')::double precision[]");
+  }
+  await db.exec(sql);
 }
 
 // ---------------------------------------------------------------------------
@@ -1362,6 +1386,167 @@ await test("P5-16. documents of draft applications cannot be checked or seen by 
   const [v] = await verifications(doc.id);
   await rejects(() => as(bplo4, () => db.query(`select public.start_document_verification($1)`, [v.id])), /submitted applications/);
   await as(bplo4, async () => eq(await count(`select 1 from public.document_verification_results where id = $1`, [v.id]), 0, "hidden while draft"));
+});
+
+// ---------------------------------------------------------------------------
+// Phase 6: Municipal Knowledge Base, RAG & Agentic AI RLS
+// ---------------------------------------------------------------------------
+const kbAdmin = await makeUser("kb-admin", { role: "administrator" });
+const kbBplo = await makeUser("kb-bplo", { role: "bplo_personnel" });
+const kbApplA = await makeUser("kb-appl-a", { role: "applicant" });
+const kbApplB = await makeUser("kb-appl-b", { role: "applicant" });
+
+let kbPublishedId;
+let kbDraftId;
+const vecA = `[${new Array(768).fill(0).map((_, i) => (i === 0 ? "1" : "0")).join(",")}]`;
+const vecQueryA = `{${new Array(768).fill(0).map((_, i) => (i === 0 ? "1" : "0")).join(",")}}`;
+
+await test("P6-1. only administrators can create, process, publish, and archive knowledge sources", async () => {
+  await as(kbApplA, async () => {
+    await rejects(
+      () => db.query(`select public.create_knowledge_source('Hacked', null, 'article', 'other', null, null, null, 'text')`),
+      /Only administrators/,
+    );
+  });
+  await as(kbBplo, async () => {
+    await rejects(
+      () => db.query(`select public.create_knowledge_source('BPLO Draft', null, 'article', 'other', null, null, null, 'text')`),
+      /Only administrators/,
+    );
+  });
+
+  await as(kbAdmin, async () => {
+    const [r1] = await q(
+      `select public.create_knowledge_source('Rosario Sample Charter', 'Sample desc', 'citizens_charter', 'citizens_charter', null, null, 'ORD-01', 'Sample content') as id`,
+    );
+    kbPublishedId = r1.id;
+
+    const [r2] = await q(
+      `select public.create_knowledge_source('Unpublished Draft Policy', null, 'policy', 'municipal_policies', null, null, null, 'Draft only') as id`,
+    );
+    kbDraftId = r2.id;
+
+    await db.query(`select public.start_knowledge_source_processing($1)`, [kbPublishedId]);
+    const chunks = JSON.stringify([
+      {
+        chunk_index: 0,
+        content: "Sample Citizen Charter passage for business permits.",
+        embedding: vecA,
+        page_number: 1,
+        section_heading: "Section 1: Overview",
+        metadata: { charCount: 52, wordCount: 7 },
+      },
+    ]);
+    const [cnt] = await q(
+      `select public.save_knowledge_source_chunks($1, $2::jsonb, 'gemini-embedding-001', null) as c`,
+      [kbPublishedId, chunks],
+    );
+    eq(cnt.c, 1);
+
+    await db.query(`select public.publish_knowledge_source($1)`, [kbPublishedId]);
+    const [src] = await q(`select status, version from public.knowledge_sources where id = $1`, [kbPublishedId]);
+    eq(src.status, "published");
+    eq(src.version, 1);
+  });
+});
+
+await test("P6-2. applicants cannot see draft/unpublished/archived sources or direct chunks, only published via match_knowledge_chunks", async () => {
+  await as(kbApplA, async () => {
+    // Can see published source metadata, never draft source
+    eq(await count(`select 1 from public.knowledge_sources where id = $1`, [kbPublishedId]), 1);
+    eq(await count(`select 1 from public.knowledge_sources where id = $1`, [kbDraftId]), 0);
+    // Cannot read knowledge_chunks directly
+    eq(await count(`select 1 from public.knowledge_chunks`), 0);
+
+    // Semantic search returns published chunk
+    const hits = await q(
+      `select chunk_id, source_title, section_heading, page_number, similarity from public.match_knowledge_chunks($1::double precision[], 0.5, 5, null)`,
+      [vecQueryA],
+    );
+    eq(hits.length, 1);
+    eq(hits[0].source_title, "Rosario Sample Charter");
+    assert(hits[0].similarity > 0.99, "cosine similarity should be ~1.0");
+
+    // Category filter excludes non-matching categories
+    const miss = await q(
+      `select chunk_id from public.match_knowledge_chunks($1::double precision[], 0.5, 5, 'faq')`,
+      [vecQueryA],
+    );
+    eq(miss.length, 0);
+  });
+
+  // Archive excludes it from applicant retrieval
+  await as(kbAdmin, async () => {
+    await db.query(`select public.archive_knowledge_source($1)`, [kbPublishedId]);
+  });
+  await as(kbApplA, async () => {
+    eq(await count(`select 1 from public.knowledge_sources where id = $1`, [kbPublishedId]), 0);
+    const hits = await q(
+      `select chunk_id from public.match_knowledge_chunks($1::double precision[], 0.5, 5, null)`,
+      [vecQueryA],
+    );
+    eq(hits.length, 0, "archived source must be excluded from retrieval");
+  });
+});
+
+await test("P6-3. AI conversations and messages are strictly owner-only and messages are append-only", async () => {
+  let convId;
+  await as(kbApplA, async () => {
+    const [c] = await q(
+      `insert into public.ai_conversations (user_id, conversation_title) values ($1, 'My Permit Question') returning id`,
+      [kbApplA],
+    );
+    convId = c.id;
+    await db.query(
+      `insert into public.ai_messages (conversation_id, role, content) values ($1, 'user', 'What do I need?')`,
+      [convId],
+    );
+    eq(await count(`select 1 from public.ai_messages where conversation_id = $1`, [convId]), 1);
+    await rejects(() => db.query(`update public.ai_messages set content = 'tampered'`), /cannot be modified|permission denied/);
+  });
+
+  await as(kbApplB, async () => {
+    eq(await count(`select 1 from public.ai_conversations where id = $1`, [convId]), 0, "other applicant cannot read conversation");
+    eq(await count(`select 1 from public.ai_messages where conversation_id = $1`, [convId]), 0, "other applicant cannot read messages");
+    await rejects(
+      () => db.query(`insert into public.ai_messages (conversation_id, role, content) values ($1, 'user', 'hijack')`, [convId]),
+      /row-level security/,
+    );
+  });
+});
+
+await test("P6-4. AI agent runs, actions, and retrieval logs are restricted to administrators and append-only", async () => {
+  let runId;
+  await as(kbApplA, async () => {
+    const [r] = await q(
+      `select public.start_ai_agent_run(null, 'gemini', 'gemini-2.5-flash', '{}'::jsonb) as id`,
+    );
+    runId = r.id;
+    await db.query(
+      `select public.log_ai_agent_action($1, 'get_my_businesses', '{}'::jsonb, '{"ok":true}'::jsonb, 'succeeded', null)`,
+      [runId],
+    );
+    await db.query(
+      `select public.complete_ai_agent_run($1, 'completed', '{"duration_ms":120}'::jsonb)`,
+      [runId],
+    );
+    await db.query(
+      `select public.log_ai_retrieval(null, null, '{}'::uuid[], '{"result_count":0}'::jsonb)`,
+    );
+
+    // Applicant cannot read monitoring logs
+    eq(await count(`select 1 from public.ai_agent_runs`), 0);
+    eq(await count(`select 1 from public.ai_agent_actions`), 0);
+    eq(await count(`select 1 from public.ai_retrieval_logs`), 0);
+  });
+
+  await as(kbAdmin, async () => {
+    eq(await count(`select 1 from public.ai_agent_runs where id = $1`, [runId]), 1);
+    eq(await count(`select 1 from public.ai_agent_actions where agent_run_id = $1`, [runId]), 1);
+    assert((await count(`select 1 from public.ai_retrieval_logs`)) >= 1);
+    await rejects(() => db.query(`delete from public.ai_agent_actions`), /cannot be modified|permission denied/);
+    await rejects(() => db.query(`delete from public.ai_agent_runs`), /cannot be modified|permission denied/);
+  });
 });
 
 // ---------------------------------------------------------------------------

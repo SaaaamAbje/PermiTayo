@@ -13,6 +13,15 @@ function tsCandidate(base) {
 }
 
 export async function resolve(specifier, context, nextResolve) {
+  if (specifier === "server-only") {
+    return { url: "data:text/javascript,export default {}", shortCircuit: true };
+  }
+  if (specifier === "next/headers") {
+    return { url: "data:text/javascript,export function cookies(){return {getAll(){return []},set(){}}}", shortCircuit: true };
+  }
+  if (specifier === "next/cache") {
+    return { url: "data:text/javascript,export function revalidatePath(){}", shortCircuit: true };
+  }
   if (specifier.startsWith("@/")) {
     const found = tsCandidate(srcDir + specifier.slice(2));
     if (found) return nextResolve(found, context);
