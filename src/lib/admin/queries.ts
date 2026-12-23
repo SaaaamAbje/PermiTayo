@@ -72,7 +72,7 @@ export async function listDepartments() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("departments")
-    .select("id, department_name, department_code, description, is_active, department_members(count)")
+    .select("id, department_name, department_code, description, contact_info, is_external_agency, is_active, department_members(count)")
     .order("department_name");
   if (error) throw new Error("Could not load departments.");
   return data ?? [];

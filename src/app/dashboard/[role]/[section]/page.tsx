@@ -11,6 +11,11 @@ import {
   RequirementsManagerView,
   VerificationQueueView,
 } from "@/components/documents/DocumentViews";
+import {
+  BploRoutingQueueView,
+  DepartmentHeadApprovalsView,
+  DepartmentReviewQueueView,
+} from "@/components/routing/DepartmentViews";
 import { PageSkeleton } from "@/components/layout/ShellLoader";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
@@ -82,7 +87,19 @@ async function SectionBody({
   }
 
   if (role === "applicant" && section === "documents") return <ApplicantDocumentsView />;
+  if (role === "bplo" && section === "queue") {
+    return <BploRoutingQueueView searchParams={searchParams} basePath="/dashboard/bplo/queue" />;
+  }
+  if (role === "bplo" && section === "routing") {
+    return <BploRoutingQueueView searchParams={searchParams} basePath="/dashboard/bplo/routing" />;
+  }
   if (role === "bplo" && section === "verification") return <VerificationQueueView searchParams={searchParams} />;
+  if (role === "department" && section === "reviews") {
+    return <DepartmentReviewQueueView searchParams={searchParams} />;
+  }
+  if (role === "department-head" && section === "approvals") {
+    return <DepartmentHeadApprovalsView />;
+  }
   if ((role === "bplo" || role === "admin") && section === "requirements") {
     return <RequirementsManagerView roleId={role} searchParams={searchParams} />;
   }

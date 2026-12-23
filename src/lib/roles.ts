@@ -137,6 +137,7 @@ export const ROLES: Record<RoleId, RoleConfig> = {
       { label: "Roles & Access", slug: "access", icon: "key", description: "What each role can see and do.", planned: ["Permission matrix per role", "Department scoping", "Review of privileged accounts"] },
       { label: "Business Profiles", slug: "businesses", icon: "folder-open", description: "Search business profiles registered by applicants.", planned: [] },
       { label: "Departments", slug: "departments", icon: "building", description: "Offices that participate in permit processing.", planned: [] },
+      { label: "Routing Rules", slug: "routing-rules", icon: "git-branch", description: "Configure departmental routing rules per permit type.", planned: [] },
       { label: "Permit Requirements", slug: "requirements", icon: "list-checks", description: "Configure the documents each permit type requires.", planned: [] },
       { label: "Knowledge Base", slug: "knowledge-base", icon: "book-open", description: "Manage official municipal documents and articles for AI assistance.", planned: [] },
       { label: "AI Monitoring", slug: "ai", icon: "sparkles", description: "Monitor AI assistant runs, tool executions and RAG retrieval logs.", planned: [] },
@@ -159,6 +160,7 @@ export const DEDICATED_SECTIONS = new Set([
   "assistant",
   "knowledge-base",
   "ai",
+  "routing-rules",
 ]);
 
 export const ROLE_ORDER: RoleId[] = ["applicant", "bplo", "department", "department-head", "admin"];

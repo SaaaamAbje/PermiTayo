@@ -13,7 +13,8 @@
     "test:validation": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/alias-register.mjs tests/validation.test.mjs",
     "test:verification": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/alias-register.mjs tests/verification.test.mjs",
     "test:phase6": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/alias-register.mjs tests/phase6.test.mjs",
-    "test": "npm run test:validation && npm run test:verification && npm run test:phase6 && npm run test:db"
+    "test:phase7": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/alias-register.mjs tests/phase7.test.mjs",
+    "test": "npm run test:validation && npm run test:verification && npm run test:phase6 && npm run test:phase7 && npm run test:db"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

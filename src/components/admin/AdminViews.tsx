@@ -29,6 +29,7 @@ import {
   RemoveAssignmentButton,
   STATUS_LABELS,
 } from "./AdminForms";
+import { CreateDepartmentForm } from "@/components/routing/RoutingRuleForms";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -215,10 +216,11 @@ export async function AdminDepartmentsView() {
   const departments = await listDepartments();
   return (
     <div className="space-y-4">
-      <PhaseNotice title="Proposed offices">
+      <PhaseNotice title="Proposed offices and external agencies">
         These offices are proposals. Only activate the ones that take part in Rosario&apos;s permit process.
-        Inactive offices cannot receive staff assignments.
+        Inactive offices cannot receive staff assignments or departmental routing.
       </PhaseNotice>
+      <CreateDepartmentForm />
       <Card>
         <CardHeader title="Offices" />
         <DataTable
@@ -227,7 +229,21 @@ export async function AdminDepartmentsView() {
           rowKey={(d) => d.id}
           empty="No departments yet."
           columns={[
-            { key: "name", header: "Office", render: (d) => <span className="font-medium text-slate-900">{d.department_name}</span> },
+            {
+              key: "name",
+              header: "Office",
+              render: (d) => (
+                <div>
+                  <span className="font-medium text-slate-900">{d.department_name}</span>
+                  {d.is_external_agency ? (
+                    <Badge tone="info" className="ml-2">External agency</Badge>
+                  ) : null}
+                  {d.contact_info ? (
+                    <span className="block text-xs text-slate-500">{d.contact_info}</span>
+                  ) : null}
+                </div>
+              ),
+            },
             { key: "code", header: "Code", render: (d) => d.department_code },
             { key: "members", header: "Staff", hideOnMobile: true, render: (d) => d.department_members[0]?.count ?? 0 },
             { key: "status", header: "Status", render: (d) => <Badge tone={d.is_active ? "success" : "neutral"}>{d.is_active ? "Active" : "Inactive"}</Badge> },

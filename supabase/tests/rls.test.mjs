@@ -1550,6 +1550,180 @@ await test("P6-4. AI agent runs, actions, and retrieval logs are restricted to a
 });
 
 // ---------------------------------------------------------------------------
+// Phase 7: Departmental Routing & Review Workflow
+// ---------------------------------------------------------------------------
+const p7Admin = await makeUser("p7-admin", { role: "administrator" });
+const p7Bplo = await makeUser("p7-bplo", { role: "bplo_personnel" });
+const p7Appl = await makeUser("p7-appl", { role: "applicant" });
+const p7MeoStaff = await makeUser("p7-meo-staff", { role: "department_personnel" });
+const p7MeoHead = await makeUser("p7-meo-head", { role: "department_head" });
+const p7BfpStaff = await makeUser("p7-bfp-staff", { role: "department_personnel" });
+const p7MhoStaff = await makeUser("p7-mho-staff", { role: "department_personnel" });
+
+await member(p7MeoStaff, MEO, "Engineer");
+await member(p7MeoHead, MEO, "Department Head");
+await member(p7BfpStaff, BFP, "Fire Inspector");
+await member(p7MhoStaff, MHO, "Sanitary Inspector");
+
+let p7BizId;
+let p7AppId;
+let p7ExtDeptId;
+let p7RuleId;
+let p7AssignMeo;
+let p7AssignBfp;
+
+await test("P7-1. administrators can create departments/external agencies and configure routing rules", async () => {
+  await as(p7Bplo, async () => {
+    await rejects(
+      () => db.query(`select public.admin_upsert_department(null, 'Unauth', 'UNAUTH', null, null, false)`),
+      /Only administrators/,
+    );
+  });
+
+  await as(p7Admin, async () => {
+    const [d] = await q(
+      `select public.admin_upsert_department(null, 'City Health External', 'CHE_EXT', 'External health office', 'che@rosario.gov.ph', true) as id`,
+    );
+    p7ExtDeptId = d.id;
+    const [r] = await q(
+      `select public.admin_upsert_routing_rule(null, 'New Permit MEO Rule', 'Engineering check', $1, null, $2, '{"min_employees": 1}'::jsonb, true, 1, 'default', true) as id`,
+      [NEW_TYPE, MEO],
+    );
+    p7RuleId = r.id;
+    assert(p7ExtDeptId && p7RuleId);
+  });
+});
+
+await test("P7-2. BPLO can route submitted applications to multiple departments (sequential & parallel) and prevent duplicates", async () => {
+  // Applicant creates business and submits application
+  await as(p7Appl, async () => {
+    const [b] = await q(
+      `insert into public.business_establishments (registered_business_name, business_type, ownership_type, business_category, business_contact_number, barangay, zip_code, owner_full_name, owner_contact_number, nature_of_business, establishment_status)
+       values ('P7 Rosario Bakery', 'Retail', 'sole_proprietorship', 'Food', '09171234567', 'Poblacion', '4225', 'Test Owner', '09171234567', 'Bakery', 'operating') returning id`,
+    );
+    p7BizId = b.id;
+    const [a] = await q(
+      `insert into public.permit_applications (business_id, permit_type_id, business_name, business_address, nature_of_business, business_category)
+       values ($1, $2, 'P7 Rosario Bakery', 'Poblacion, Rosario', 'Bakery', 'Food') returning id`,
+      [p7BizId, NEW_TYPE],
+    );
+    p7AppId = a.id;
+    await db.query(`select public.submit_permit_application($1)`, [p7AppId]);
+  });
+
+  // Non-BPLO cannot route
+  await as(p7MeoStaff, async () => {
+    await rejects(
+      () => db.query(`select public.bplo_assign_department($1, $2)`, [p7AppId, MEO]),
+      /Only BPLO personnel/,
+    );
+  });
+
+  await as(p7Bplo, async () => {
+    const [a1] = await q(
+      `select public.bplo_assign_department($1, $2, $3, $4, 1, 'default', true, 'high', null) as id`,
+      [p7AppId, MEO, p7MeoStaff, p7RuleId],
+    );
+    p7AssignMeo = a1.id;
+
+    // Duplicate active assignment for same department is rejected
+    await rejects(
+      () => db.query(`select public.bplo_assign_department($1, $2)`, [p7AppId, MEO]),
+      /already has an active assignment/,
+    );
+
+    // Stage 2 sequential assignment to BFP
+    const [a2] = await q(
+      `select public.bplo_assign_department($1, $2, $3, null, 2, 'default', true, 'normal', null) as id`,
+      [p7AppId, BFP, p7BfpStaff],
+    );
+    p7AssignBfp = a2.id;
+
+    const [appRow] = await q(`select application_status from public.permit_applications where id = $1`, [p7AppId]);
+    eq(appRow.application_status, "for_departmental_review");
+  });
+});
+
+await test("P7-3. department isolation, sequential stage enforcement, and review submission", async () => {
+  // MHO (not assigned) cannot see the application or its assignments
+  await as(p7MhoStaff, async () => {
+    eq(await count(`select 1 from public.permit_applications where id = $1`, [p7AppId]), 0);
+    eq(await count(`select 1 from public.application_department_assignments where application_id = $1`, [p7AppId]), 0);
+  });
+
+  // Stage 2 (BFP) cannot start before Stage 1 (MEO) completes
+  await as(p7BfpStaff, async () => {
+    await rejects(
+      () => db.query(`select public.department_start_review($1)`, [p7AssignBfp]),
+      /preceding required departmental review/,
+    );
+  });
+
+  // MEO starts and submits review; BPLO cannot approve while mandatory BFP is incomplete
+  await as(p7MeoStaff, async () => {
+    eq(await count(`select 1 from public.permit_applications where id = $1`, [p7AppId]), 1);
+    await db.query(`select public.department_start_review($1)`, [p7AssignMeo]);
+    await db.query(
+      `select public.department_submit_review($1, 'recommended_for_clearance', 'Building plan complies with setback rules.', 'Cleared for occupancy.', 'Internal: verified by Engr.')`,
+      [p7AssignMeo],
+    );
+  });
+
+  await as(p7Bplo, async () => {
+    await rejects(
+      () => db.query(`select public.bplo_set_application_status($1, 'approved', 'Premature')`, [p7AppId]),
+      /mandatory departmental reviews must be completed/,
+    );
+  });
+
+  // Now Stage 2 (BFP) can start and submit
+  await as(p7BfpStaff, async () => {
+    await db.query(`select public.department_start_review($1)`, [p7AssignBfp]);
+    await db.query(
+      `select public.department_submit_review($1, 'recommended_for_clearance', 'Fire exits and extinguishers verified.', 'Recommend FSIC.', 'Internal BFP note.')`,
+      [p7AssignBfp],
+    );
+  });
+
+  await as(p7Bplo, async () => {
+    const [appRow] = await q(`select application_status from public.permit_applications where id = $1`, [p7AppId]);
+    eq(appRow.application_status, "departmental_review_completed");
+  });
+});
+
+await test("P7-4. department head oversight, applicant internal-remark privacy, and BPLO final decision", async () => {
+  // Department head can reassign within own department, but not another department
+  await as(p7MeoHead, async () => {
+    await db.query(`select public.reassign_department_reviewer($1, $2)`, [p7AssignMeo, p7MeoHead]);
+    await rejects(
+      () => db.query(`select public.reassign_department_reviewer($1, $2)`, [p7AssignBfp, p7MeoHead]),
+      /only assign reviewers within your own department/,
+    );
+  });
+
+  // Applicant can see high-level assignment status for own application, NEVER departmental_reviews/internal_remarks
+  await as(p7Appl, async () => {
+    eq(await count(`select 1 from public.application_department_assignments where application_id = $1`, [p7AppId]), 2);
+    eq(await count(`select 1 from public.departmental_reviews`), 0, "applicants must never read departmental_reviews or internal_remarks");
+  });
+
+  // BPLO records final human approval
+  await as(p7Bplo, async () => {
+    await db.query(`select public.bplo_set_application_status($1, 'for_final_bplo_review', 'All clearances verified.')`, [p7AppId]);
+    await db.query(`select public.bplo_set_application_status($1, 'approved', 'Approved by BPLO after all departmental clearances.')`, [p7AppId]);
+
+    const [appRow] = await q(
+      `select application_status, final_decision_by, final_decision_at, final_decision_remarks from public.permit_applications where id = $1`,
+      [p7AppId],
+    );
+    eq(appRow.application_status, "approved");
+    eq(appRow.final_decision_by, p7Bplo);
+    assert(Boolean(appRow.final_decision_at));
+    assert((await count(`select 1 from public.application_status_history where application_id = $1`, [p7AppId])) >= 5);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Report
 // ---------------------------------------------------------------------------
 let failed = 0;

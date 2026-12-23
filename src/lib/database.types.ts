@@ -16,7 +16,37 @@ export type AccountStatus = "active" | "inactive" | "suspended" | "pending";
 export type OwnershipType = "sole_proprietorship" | "partnership" | "corporation" | "cooperative" | "other";
 export type EstablishmentStatus = "not_yet_operating" | "operating" | "temporarily_closed" | "permanently_closed";
 export type BusinessRecordStatus = "pending_verification" | "active" | "inactive";
-export type DbApplicationStatus = "draft" | "submitted" | "cancelled";
+export type DbApplicationStatus =
+  | "draft"
+  | "submitted"
+  | "initial_bplo_review"
+  | "for_departmental_review"
+  | "department_review_in_progress"
+  | "pending_department_clarification"
+  | "pending_applicant_action"
+  | "departmental_review_completed"
+  | "for_final_bplo_review"
+  | "returned_for_correction"
+  | "approved"
+  | "rejected"
+  | "cancelled";
+
+export type AssignmentPriority = "low" | "normal" | "high" | "urgent";
+export type AssignmentStatus =
+  | "pending"
+  | "in_progress"
+  | "recommended_for_clearance"
+  | "needs_clarification"
+  | "requires_correction"
+  | "not_recommended"
+  | "completed"
+  | "removed";
+export type ReviewOutcome =
+  | "recommended_for_clearance"
+  | "needs_clarification"
+  | "requires_correction"
+  | "not_recommended"
+  | "completed";
 export type DocumentStatus = "uploaded" | "under_review" | "accepted" | "needs_resubmission";
 export type DocumentMimeType = "application/pdf" | "image/jpeg" | "image/png";
 export type VerificationProcessingStatus = "queued" | "processing" | "completed" | "failed";
@@ -123,6 +153,8 @@ export type Database = {
           department_name: string;
           department_code: string;
           description: string | null;
+          contact_info: string | null;
+          is_external_agency: boolean;
           is_active: boolean;
           created_at: string;
           updated_at: string;
@@ -251,6 +283,9 @@ export type Database = {
           cancelled_by: string | null;
           submitted_at: string | null;
           cancelled_at: string | null;
+          final_decision_by: string | null;
+          final_decision_at: string | null;
+          final_decision_remarks: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -627,6 +662,142 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      routing_rules: {
+        Row: {
+          id: string;
+          rule_name: string;
+          description: string | null;
+          permit_type_id: string;
+          business_category: string | null;
+          department_id: string;
+          conditions: Record<string, unknown>;
+          is_required: boolean;
+          review_sequence: number;
+          review_group: string;
+          is_active: boolean;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "routing_rules_permit_type_id_fkey";
+            columns: ["permit_type_id"];
+            isOneToOne: false;
+            referencedRelation: "permit_types";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "routing_rules_department_id_fkey";
+            columns: ["department_id"];
+            isOneToOne: false;
+            referencedRelation: "departments";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      application_department_assignments: {
+        Row: {
+          id: string;
+          application_id: string;
+          department_id: string;
+          assigned_to: string | null;
+          assigned_by: string | null;
+          routing_rule_id: string | null;
+          review_sequence: number;
+          review_group: string;
+          is_required: boolean;
+          priority: AssignmentPriority;
+          target_date: string | null;
+          assignment_status: AssignmentStatus;
+          assigned_at: string;
+          completed_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "application_department_assignments_application_id_fkey";
+            columns: ["application_id"];
+            isOneToOne: false;
+            referencedRelation: "permit_applications";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "application_department_assignments_department_id_fkey";
+            columns: ["department_id"];
+            isOneToOne: false;
+            referencedRelation: "departments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "application_department_assignments_assigned_to_fkey";
+            columns: ["assigned_to"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      departmental_reviews: {
+        Row: {
+          id: string;
+          assignment_id: string;
+          reviewed_by: string;
+          review_outcome: ReviewOutcome;
+          findings: string;
+          recommendations: string | null;
+          internal_remarks: string | null;
+          submitted_at: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "departmental_reviews_assignment_id_fkey";
+            columns: ["assignment_id"];
+            isOneToOne: false;
+            referencedRelation: "application_department_assignments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "departmental_reviews_reviewed_by_fkey";
+            columns: ["reviewed_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      routing_history: {
+        Row: {
+          id: string;
+          application_id: string;
+          action: string;
+          previous_assignment: Record<string, unknown> | null;
+          new_assignment: Record<string, unknown> | null;
+          performed_by: string | null;
+          remarks: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "routing_history_performed_by_fkey";
+            columns: ["performed_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -740,6 +911,65 @@ export type Database = {
           p_metadata?: unknown;
         };
         Returns: string;
+      };
+      admin_upsert_department: {
+        Args: {
+          p_id?: string | null;
+          p_name: string;
+          p_code: string;
+          p_description?: string | null;
+          p_contact_info?: string | null;
+          p_is_external_agency?: boolean;
+        };
+        Returns: string;
+      };
+      admin_upsert_routing_rule: {
+        Args: {
+          p_id?: string | null;
+          p_rule_name: string;
+          p_description?: string | null;
+          p_permit_type_id: string;
+          p_business_category?: string | null;
+          p_department_id: string;
+          p_conditions?: unknown;
+          p_is_required?: boolean;
+          p_review_sequence?: number;
+          p_review_group?: string;
+          p_is_active?: boolean;
+        };
+        Returns: string;
+      };
+      bplo_assign_department: {
+        Args: {
+          p_application_id: string;
+          p_department_id: string;
+          p_assigned_to?: string | null;
+          p_routing_rule_id?: string | null;
+          p_review_sequence?: number;
+          p_review_group?: string;
+          p_is_required?: boolean;
+          p_priority?: string;
+          p_target_date?: string | null;
+        };
+        Returns: string;
+      };
+      bplo_remove_assignment: { Args: { p_assignment_id: string; p_remarks?: string | null }; Returns: undefined };
+      reassign_department_reviewer: { Args: { p_assignment_id: string; p_reviewer_id: string | null }; Returns: undefined };
+      department_start_review: { Args: { p_assignment_id: string }; Returns: undefined };
+      department_submit_review: {
+        Args: {
+          p_assignment_id: string;
+          p_outcome: string;
+          p_findings: string;
+          p_recommendations?: string | null;
+          p_internal_remarks?: string | null;
+        };
+        Returns: string;
+      };
+      head_return_departmental_review: { Args: { p_assignment_id: string; p_remarks: string }; Returns: undefined };
+      bplo_set_application_status: {
+        Args: { p_application_id: string; p_status: string; p_remarks?: string | null };
+        Returns: undefined;
       };
     };
     Enums: { [_ in never]: never };
