@@ -3303,7 +3303,7 @@ create or replace function public.save_knowledge_source_chunks(
 returns integer
 language plpgsql
 security definer
-set search_path = 'public, extensions'
+set search_path = public, extensions
 as $$
 declare
   v_actor uuid := (select auth.uid());
@@ -3484,7 +3484,7 @@ returns table (
 language sql
 stable
 security definer
-set search_path = 'public, extensions'
+set search_path = public, extensions
 as $$
   select
     kc.id as chunk_id,
