@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { requireRole } from "@/lib/auth/dal";
+import { getUnreadNotificationCount } from "@/lib/notifications/queries";
 import { ROLES, type RoleId } from "@/lib/roles";
 import { DashboardShell } from "./DashboardShell";
 
@@ -11,17 +12,19 @@ function initialsOf(name: string) {
 
 /** Server component: verifies the session and role, then renders the shell with the real user. */
 export async function ShellLoader({ role, children }: { role: RoleId; children: ReactNode }) {
-  const user = await requireRole(role);
+  const [user, unreadCount] = await Promise.all([requireRole(role), getUnreadNotificationCount()]);
   const dept = user.departments.map((d) => d.code).join(", ");
   return (
     <DashboardShell
       role={role}
       user={{
+        id: user.id,
         name: user.fullName,
         email: user.email,
         subtitle: dept ? `${ROLES[role].label} · ${dept}` : ROLES[role].label,
         initials: initialsOf(user.fullName),
       }}
+      unreadCount={unreadCount}
     >
       {children}
     </DashboardShell>

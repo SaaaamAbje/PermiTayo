@@ -1724,6 +1724,77 @@ await test("P7-4. department head oversight, applicant internal-remark privacy, 
 });
 
 // ---------------------------------------------------------------------------
+// Phase 8: Application Tracking & Notification System
+// ---------------------------------------------------------------------------
+await test("P8-1. workflow events automatically generate notifications for authorized recipients and prevent duplicates", async () => {
+  // Applicant p7Appl received notifications when submitting & when approved
+  await as(p7Appl, async () => {
+    const own = await q(`select id, title, notification_type, is_read, action_url from public.notifications order by created_at asc`);
+    assert(own.length >= 2, `expected >= 2 applicant notifications, got ${own.length}`);
+    assert(own.every((n) => !n.action_url || n.action_url.startsWith("/dashboard/")), "action_url must be safe internal path");
+  });
+
+  // BPLO p7Bplo received notifications on submission and departmental_review_completed
+  await as(p7Bplo, async () => {
+    assert((await count(`select 1 from public.notifications where recipient_user_id = $1`, [p7Bplo])) >= 2);
+  });
+
+  // MEO staff p7MeoStaff received assignment notification; MHO staff (not assigned) did NOT
+  await as(p7MeoStaff, async () => {
+    assert((await count(`select 1 from public.notifications where application_id = $1`, [p7AppId])) >= 1);
+  });
+  await as(p7MhoStaff, async () => {
+    eq(await count(`select 1 from public.notifications where application_id = $1`, [p7AppId]), 0, "unassigned dept must not be notified");
+  });
+});
+
+await test("P8-2. users can only read and mark their own notifications as read", async () => {
+  let applNotifId;
+  await as(p7Appl, async () => {
+    const [n] = await q(`select id, is_read from public.notifications limit 1`);
+    applNotifId = n.id;
+    eq(n.is_read, false);
+  });
+
+  // Another user cannot read or mark p7Appl's notification
+  await as(p7Bplo, async () => {
+    eq(await count(`select 1 from public.notifications where id = $1`, [applNotifId]), 0);
+    await db.query(`select public.mark_notification_read($1)`, [applNotifId]);
+  });
+
+  await as(p7Appl, async () => {
+    const [stillUnread] = await q(`select is_read from public.notifications where id = $1`, [applNotifId]);
+    eq(stillUnread.is_read, false, "other user must not be able to mark my notification read");
+
+    await db.query(`select public.mark_notification_read($1)`, [applNotifId]);
+    const [nowRead] = await q(`select is_read, read_at from public.notifications where id = $1`, [applNotifId]);
+    eq(nowRead.is_read, true);
+    assert(Boolean(nowRead.read_at));
+
+    await db.query(`select public.mark_all_notifications_read()`);
+    eq(await count(`select 1 from public.notifications where not is_read`), 0);
+  });
+});
+
+await test("P8-3. notification preferences suppress non-critical notifications when disabled", async () => {
+  const prefUser = await makeUser("p8-pref-user", { role: "applicant" });
+  await as(prefUser, async () => {
+    await db.query(`select public.upsert_notification_preferences(false, false, false, false, false)`);
+    const [b] = await q(
+      `insert into public.business_establishments (registered_business_name, business_type, ownership_type, business_category, business_contact_number, barangay, zip_code, owner_full_name, owner_contact_number, nature_of_business, establishment_status)
+       values ('P8 Quiet Biz', 'Retail', 'sole_proprietorship', 'Retail', '09171234568', 'Poblacion', '4225', 'Quiet Owner', '09171234568', 'Retail', 'operating') returning id`,
+    );
+    const [a] = await q(
+      `insert into public.permit_applications (business_id, permit_type_id, business_name, business_address, nature_of_business, business_category)
+       values ($1, $2, 'P8 Quiet Biz', 'Poblacion, Rosario', 'Retail', 'Retail') returning id`,
+      [b.id, NEW_TYPE],
+    );
+    await db.query(`select public.submit_permit_application($1)`, [a.id]);
+    eq(await count(`select 1 from public.notifications`), 0, "application_status_updates = false should suppress status notification");
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Report
 // ---------------------------------------------------------------------------
 let failed = 0;

@@ -161,6 +161,8 @@ export const DEDICATED_SECTIONS = new Set([
   "knowledge-base",
   "ai",
   "routing-rules",
+  "tracking",
+  "notifications",
 ]);
 
 export const ROLE_ORDER: RoleId[] = ["applicant", "bplo", "department", "department-head", "admin"];

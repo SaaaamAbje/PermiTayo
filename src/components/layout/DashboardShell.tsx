@@ -3,14 +3,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Bell, LogOut, Menu, X } from "lucide-react";
+import { LogOut, Menu, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { dashboardHref, ROLES, type RoleId } from "@/lib/roles";
 import { signOutAction } from "@/lib/auth/actions";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { iconMap } from "./icons";
 import { Logo } from "./Logo";
 
 export interface ShellUser {
+  id: string;
   name: string;
   email: string;
   /** Short line under the name, for example the role or assigned department. */
@@ -21,10 +23,12 @@ export interface ShellUser {
 export function DashboardShell({
   role,
   user,
+  unreadCount = 0,
   children,
 }: {
   role: RoleId;
   user: ShellUser;
+  unreadCount?: number;
   children: ReactNode;
 }) {
   const config = ROLES[role];
@@ -134,13 +138,7 @@ export function DashboardShell({
             <p className="hidden truncate text-xs text-slate-500 sm:block">{config.tagline}</p>
           </div>
 
-          <button
-            type="button"
-            className="relative rounded-full p-2 text-slate-600 hover:bg-slate-100"
-            aria-label="Notifications (none connected yet)"
-          >
-            <Bell className="h-5 w-5" />
-          </button>
+          <NotificationBell userId={user.id} role={role} initialUnreadCount={unreadCount} />
 
           <Link
             href={dashboardHref(role, "profile")}

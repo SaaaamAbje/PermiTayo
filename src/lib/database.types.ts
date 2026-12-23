@@ -798,6 +798,54 @@ export type Database = {
           },
         ];
       };
+      notifications: {
+        Row: {
+          id: string;
+          recipient_user_id: string;
+          application_id: string | null;
+          notification_type:
+            | "application_update"
+            | "document_verification"
+            | "review_assignment"
+            | "action_required"
+            | "deadline_reminder"
+            | "account_security";
+          category: "application_updates" | "review_assignments" | "action_required";
+          title: string;
+          message: string;
+          action_url: string | null;
+          dedupe_key: string | null;
+          is_read: boolean;
+          created_at: string;
+          read_at: string | null;
+        };
+        Insert: never;
+        Update: { is_read?: boolean; read_at?: string | null };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_application_id_fkey";
+            columns: ["application_id"];
+            isOneToOne: false;
+            referencedRelation: "permit_applications";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      notification_preferences: {
+        Row: {
+          id: string;
+          user_id: string;
+          application_status_updates: boolean;
+          document_verification_updates: boolean;
+          review_assignments: boolean;
+          correction_requests: boolean;
+          deadline_reminders: boolean;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -969,6 +1017,18 @@ export type Database = {
       head_return_departmental_review: { Args: { p_assignment_id: string; p_remarks: string }; Returns: undefined };
       bplo_set_application_status: {
         Args: { p_application_id: string; p_status: string; p_remarks?: string | null };
+        Returns: undefined;
+      };
+      mark_notification_read: { Args: { p_notification_id: string }; Returns: undefined };
+      mark_all_notifications_read: { Args: Record<string, never>; Returns: number };
+      upsert_notification_preferences: {
+        Args: {
+          p_application_status_updates: boolean;
+          p_document_verification_updates: boolean;
+          p_review_assignments: boolean;
+          p_correction_requests: boolean;
+          p_deadline_reminders: boolean;
+        };
         Returns: undefined;
       };
     };
